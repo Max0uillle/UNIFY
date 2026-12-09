@@ -1,0 +1,38 @@
+[package]
+name = "steam-launcher"
+version = "1.6.0"
+description = "UNIFY — Minimalist PC Game Launcher, Optimizer & GPU Replay Studio"
+authors = ["blasteur1916"]
+edition = "2021"
+
+[[bin]]
+name = "UNIFY"
+path = "src/main.rs"
+
+[lib]
+name = "steam_launcher_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+sysinfo = "0.33"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+windows = { version = "0.58", features = ["Foundation", "Graphics_Imaging", "Media_Ocr", "Storage", "Storage_Streams", "Win32_Foundation", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[dependencies.image]
+version = "0.25"
+default-features = false
+features = ["jpeg", "png", "webp"]
