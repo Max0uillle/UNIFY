@@ -12,6 +12,8 @@ import {
   Play,
   RotateCcw,
   Search,
+  Square,
+  Copy as RestoreIcon,
   User,
   X,
 } from "lucide-react";
@@ -230,6 +232,7 @@ export function TopBar({
   onUpdateProfileCustom,
 }: TopBarProps) {
   const { pick } = useI18n();
+  const [isMaximized, setIsMaximized] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -283,6 +286,29 @@ export function TopBar({
       setSearchOpen(false);
     }
   }, [showGameAndProfile]);
+
+  useEffect(() => {
+    const appWindow = getCurrentWindow();
+    let unlisten: (() => void) | undefined;
+
+    appWindow
+      .isMaximized()
+      .then(setIsMaximized)
+      .catch(() => {});
+
+    appWindow
+      .onResized(() => {
+        void appWindow.isMaximized().then(setIsMaximized).catch(() => {});
+      })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+
+    return () => {
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
@@ -379,6 +405,14 @@ export function TopBar({
     void getCurrentWindow().minimize();
   };
 
+  const handleToggleMaximize = () => {
+    void getCurrentWindow()
+      .toggleMaximize()
+      .then(() => getCurrentWindow().isMaximized())
+      .then(setIsMaximized)
+      .catch(() => {});
+  };
+
   const handleClose = () => {
     void getCurrentWindow().close();
   };
@@ -388,6 +422,7 @@ export function TopBar({
       {/* Transparent Frameless Window Drag Strip */}
       <div
         data-tauri-drag-region
+        onDoubleClick={handleToggleMaximize}
         className="fixed top-0 inset-x-0 h-14 z-30 select-none"
       />
 
@@ -841,6 +876,23 @@ export function TopBar({
             className="w-8 h-8 rounded-full flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10 transition"
           >
             <Minus className="w-3.5 h-3.5" strokeWidth={1.85} />
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleMaximize}
+            title={isMaximized ? pick("Restaurer", "Restore") : pick("Agrandir", "Maximize")}
+            aria-label={
+              isMaximized
+                ? pick("Restaurer la fenêtre", "Restore window")
+                : pick("Agrandir la fenêtre", "Maximize window")
+            }
+            className="w-8 h-8 rounded-full flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10 transition"
+          >
+            {isMaximized ? (
+              <RestoreIcon className="w-3.5 h-3.5" strokeWidth={1.85} />
+            ) : (
+              <Square className="w-3 h-3" strokeWidth={1.85} />
+            )}
           </button>
           <button
             type="button"
