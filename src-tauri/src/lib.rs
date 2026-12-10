@@ -33,7 +33,6 @@ use commands::{
     update_boost_settings, update_capture_settings, update_discord_settings, update_preferences,
     update_profile_customization,
 };
-use tauri::Manager;
 use tauri_plugin_global_shortcut::ShortcutState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -132,30 +131,11 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    app.run(|app_handle, event| match event {
-        tauri::RunEvent::Exit => {
+    app.run(|_app_handle, event| {
+        if let tauri::RunEvent::Exit = event {
             capture::stop_replay_buffer_process();
             discord_rpc::disconnect_discord_rpc();
             let _ = optimizer::restore_after_game();
         }
-        tauri::RunEvent::WindowEvent {
-            label,
-            event: tauri::WindowEvent::Resized(size),
-            ..
-        } => {
-            // On Windows, a frameless (decorations:false) window that gets
-            // maximized/restored programmatically can leave the WebView2
-            // surface stuck at its previous size, so the UI looks smaller
-            // than the window. Re-asserting the size one tick later forces
-            // the webview to resync with the real window bounds.
-            if let Some(window) = app_handle.get_webview_window(&label) {
-                let size = size;
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(30));
-                    let _ = window.set_size(size);
-                });
-            }
-        }
-        _ => {}
     });
 }

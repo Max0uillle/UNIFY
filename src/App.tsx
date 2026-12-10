@@ -817,6 +817,50 @@ export default function App() {
     );
   };
 
+  // WebView2 can lag behind the native window after a maximize/restore: the
+  // HWND grows but the page keeps rendering at the old 100vh/100vw size until
+  // something forces a layout pass. Re-applying the real window size in
+  // physical->logical pixels on every resize event fixes that without ever
+  // touching the native window itself (so no feedback loop is possible).
+  const [viewportSize, setViewportSize] = useState<{ w: number; h: number } | null>(null);
+
+  useEffect(() => {
+    const appWindow = getCurrentWindow();
+    let cancelled = false;
+
+    const syncSize = () => {
+      void appWindow
+        .innerSize()
+        .then((physical) => {
+          if (cancelled) return;
+          const ratio = window.devicePixelRatio || 1;
+          setViewportSize({
+            w: Math.round(physical.width / ratio),
+            h: Math.round(physical.height / ratio),
+          });
+        })
+        .catch(() => {});
+    };
+
+    syncSize();
+
+    let unlisten: (() => void) | undefined;
+    appWindow
+      .onResized(() => syncSize())
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+
+    window.addEventListener("resize", syncSize);
+
+    return () => {
+      cancelled = true;
+      unlisten?.();
+      window.removeEventListener("resize", syncSize);
+    };
+  }, []);
+
   const handleSelectGame = (game: Game) => {
     setSelectedGameId(game.id);
     setHeroSelectionNonce((n) => n + 1);
@@ -829,7 +873,14 @@ export default function App() {
   return (
     <I18nProvider language={lang}>
       <MotionConfig reducedMotion={settings.reduced_motion ? "always" : "user"}>
-      <div className={`relative h-screen w-screen overflow-hidden bg-zinc-950 text-white select-none ${settings.reduced_motion ? "perf-eco" : ""}`}>
+      <div
+        className={`relative h-screen w-screen overflow-hidden bg-zinc-950 text-white select-none ${settings.reduced_motion ? "perf-eco" : ""}`}
+        style={
+          viewportSize
+            ? { width: `${viewportSize.w}px`, height: `${viewportSize.h}px` }
+            : undefined
+        }
+      >
         {/* Dynamic Hero Background (randomized on selection unless custom, plus slideshow) */}
         <HeroBackdrop
           game={selectedGame}
